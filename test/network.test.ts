@@ -17,7 +17,27 @@ const PORT = 45568;
 const CID = 'ef'.repeat(16);
 const [network] = interfaces();
 
-test('hears more universes than one socket can join, and one it is only told about', { skip: !network }, async () => {
+/** Whether a packet sent to a group gets back to this computer at all. Some systems ask a person first. */
+async function multicastWorks(address: string): Promise<string | null> {
+  const group = groupFor(1);
+  const socket = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+  await new Promise<void>((bound) => socket.bind(PORT + 2, bound));
+  const heard = new Promise<null>((resolve) => socket.once('message', () => resolve(null)));
+  try {
+    socket.addMembership(group, address);
+    socket.setMulticastInterface(address);
+    const refused = await new Promise<Error | null>((sent) => socket.send('hello', PORT + 2, group, sent));
+    if (refused) return refused.message;
+    return await Promise.race([heard, sleep(1000, 'nothing came back')]);
+  } finally {
+    socket.close();
+  }
+}
+
+test('hears more universes than one socket can join, and one it is only told about', async (t) => {
+  if (!network) return t.skip('no network');
+  const problem = await multicastWorks(network.address);
+  if (problem) return t.skip(`no multicast on ${network.address}: ${problem}`);
   const universes = Array.from({ length: 50 }, (_, i) => i + 1);
   const heard = new Map<number, number>();
   const ear = new Ear({
@@ -28,7 +48,7 @@ test('hears more universes than one socket can join, and one it is only told abo
     },
     warn: (message) => assert.fail(message),
     universes,
-    address: network!.address,
+    address: network.address,
     poll: false,
     sacnPort: PORT,
     artnetPort: PORT + 1,
@@ -36,8 +56,8 @@ test('hears more universes than one socket can join, and one it is only told abo
   await ear.start();
 
   const desk = dgram.createSocket('udp4');
-  await new Promise<void>((bound) => desk.bind(0, network!.address, bound));
-  desk.setMulticastInterface(network!.address);
+  await new Promise<void>((bound) => desk.bind(0, network.address, bound));
+  desk.setMulticastInterface(network.address);
   const send = async (list: number[]) => {
     for (const universe of list) {
       const levels = new Uint8Array(512);
