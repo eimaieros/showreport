@@ -1,13 +1,14 @@
 /** The finished program and the page it serves, in a real browser, with real packets. */
 
 import assert from 'node:assert/strict';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import dgram from 'node:dgram';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium, type Page } from 'playwright';
 import { preview } from 'vite';
+import about from '../package.json' with { type: 'json' };
 import { buildSacn } from '../src/protocol/sacn.ts';
 
 const PROGRAM = path.join(import.meta.dirname, '../dist/showreport.mjs');
@@ -66,6 +67,9 @@ function listen(page: Page, expected = /^$/): string[] {
   page.on('console', (m) => m.type() === 'error' && !expected.test(m.text()) && errors.push(m.text()));
   return errors;
 }
+
+assert.equal(execFileSync(process.execPath, [PROGRAM, '--version'], { encoding: 'utf8' }), `showreport ${about.version}\n`);
+done('the finished file knows which version it is');
 
 const browser = await chromium.launch();
 try {

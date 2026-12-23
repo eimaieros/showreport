@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMainThread } from 'node:worker_threads';
+import about from '../package.json' with { type: 'json' };
 import { assets } from './assets.ts';
 import { join, live } from './evening.ts';
 import { nodes, type State } from './feed.ts';
@@ -34,6 +35,7 @@ const HELP = `showreport: writes down what goes wrong on a lighting network, and
   --most <GB>           never use more than this           (10)
   --no-poll             don't ask Art-Net nodes who they are
   --demo                a made-up evening, without a network
+  --version             say which version this is
 `;
 
 /**
@@ -74,9 +76,11 @@ async function main(): Promise<void> {
       poll: { type: 'boolean', default: true },
       demo: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
+      version: { type: 'boolean', short: 'v', default: false },
     },
   });
   if (values.help) return void process.stdout.write(HELP);
+  if (values.version) return void process.stdout.write(`showreport ${about.version}\n`);
 
   if (positionals[0] === 'report') {
     const folder = positionals[1] ?? values.folder;
