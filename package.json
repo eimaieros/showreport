@@ -1,6 +1,6 @@
 {
   "name": "showreport",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A flight recorder for stage-lighting networks. It listens to Art-Net and sACN all night and writes down what went wrong, and when, in plain words.",
   "type": "module",
   "bin": {

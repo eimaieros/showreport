@@ -90,6 +90,14 @@ test('a bad evening: one line for each thing that happened, at the time it happe
   };
   near(0, 4, 12);
   near(6, 9, 40);
+
+  // The look stands still in the middle of the bad Wi-Fi, and the media server
+  // hardly sends anything. That is not the end of it, and what comes after is
+  // not another one.
+  for (const rate of [12, 20, 30]) {
+    const same = night({ ...badEvening, rate }, 25).said;
+    assert.equal(same.length, 5, `at ${rate} frames a second:\n${same.join('\n')}`);
+  }
 });
 
 test('silence starts at the last packet and ends at the next one', () => {

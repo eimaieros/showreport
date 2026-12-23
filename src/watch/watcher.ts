@@ -48,6 +48,12 @@ const DISAGREE = 500;
 const BUCKETS = 10;
 const LOSS_RATIO = 0.01;
 const LOSS_LEAST = 3;
+/**
+ * And it is over when this many have come through in a row, enough for the
+ * least of losses to have shown. While a look stands still a sender hardly
+ * sends anything, and ten quiet seconds would say nothing about the network.
+ */
+const LOSS_OVER = LOSS_LEAST / LOSS_RATIO;
 
 /** Nodes are polled every 2.5 s, so this is three polls without an answer. */
 const NODE_TIMEOUT = 8000;
@@ -117,6 +123,8 @@ interface Tracked extends Source {
   lastMissAt: number;
   /** For the loss that is open: packets received since it started. */
   gotSinceOpen: number;
+  /** Packets received since the last one that went missing. */
+  gotSinceMiss: number;
 }
 
 interface Universe {
@@ -291,6 +299,7 @@ export class Watcher {
     s.lastAt = at;
     s.received++;
     if (s.loss) s.gotSinceOpen++;
+    s.gotSinceMiss++;
     this.#bucket(s, at, 1, 0);
 
     if (this.#copyLevels(s, p.levels)) this.#say('levels', s, at);
@@ -320,6 +329,7 @@ export class Watcher {
       firstMissAt: 0,
       lastMissAt: 0,
       gotSinceOpen: 0,
+      gotSinceMiss: 0,
     };
     this.sources.push(s);
     return s;
@@ -495,6 +505,7 @@ export class Watcher {
   #miss(s: Tracked, missing: number, at: number): void {
     if (at - s.lastMissAt > BUCKETS * 1000) s.firstMissAt = s.lastAt;
     s.lastMissAt = at;
+    s.gotSinceMiss = 0;
     s.lost += missing;
     this.#bucket(s, at, 0, missing);
     if (s.loss) {
@@ -513,7 +524,7 @@ export class Watcher {
       missed += s.missed[i]!;
     }
     if (s.loss) {
-      if (missed === 0) this.#closeLoss(s);
+      if (missed === 0 && s.gotSinceMiss >= LOSS_OVER) this.#closeLoss(s);
       return;
     }
     if (missed < LOSS_LEAST || missed / (missed + got) < LOSS_RATIO) return;

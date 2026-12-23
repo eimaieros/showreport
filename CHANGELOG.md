@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 (2026-12-23)
+
+- One stretch of lost packets could be reported as two, when the look stood still in the middle of it. A desk that hardly sends anything can't show that the network got better, so it is now over when 300 packets in a row have arrived. The evening that `--demo` plays had it: it has four problems, and the report said five.
+
 ## 0.1.0 (2026-12-23)
 
 The first one.
