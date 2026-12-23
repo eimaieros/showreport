@@ -1,8 +1,11 @@
 name: Release
 
-# A tag like v0.1.0 becomes a release with the one file in it.
+# Releases the version in package.json: the one file, and what CHANGELOG.md says
+# about it. A tag like v0.1.0 starts it. So does the button on the Actions page,
+# and then the tag is made here.
 on:
   push: { tags: ['v*'] }
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -17,6 +20,15 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
-      - run: gh release create "$GITHUB_REF_NAME" dist/showreport.mjs --title "$GITHUB_REF_NAME" --generate-notes
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version package.json)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "The tag is $GITHUB_REF_NAME, and package.json says $version."
+            exit 1
+          fi
+          awk -v v="$version" '/^## / { on = ($2 == v); next } on' CHANGELOG.md > notes.md
+          grep -q . notes.md || { echo "CHANGELOG.md says nothing about $version."; exit 1; }
+          gh release create "v$version" dist/showreport.mjs --target "$GITHUB_SHA" --title "v$version" --notes-file notes.md
