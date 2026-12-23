@@ -14,7 +14,8 @@ export interface Segment {
 
 export interface Point {
   at: number;
-  level: number;
+  /** Null from the moment it stopped sending. */
+  level: number | null;
 }
 
 export interface Moment extends SourceInfo {
@@ -114,8 +115,11 @@ export class Player {
    */
   channel(key: UniverseKey, device: string, channel: number, from: number, to: number): Point[] {
     const points: Point[] = [];
-    const add = (at: number, level: number) => {
-      if (points.at(-1)?.level !== level) points.push({ at, level });
+    const add = (at: number, s: Moment) => {
+      const level = s.live ? s.levels[channel]! : null;
+      // A sender is announced just before its levels are. What comes last is what it was.
+      if (points.at(-1)?.at === at) points.pop();
+      if (points.length === 0 || points.at(-1)!.level !== level) points.push({ at, level });
     };
     const segments = this.#segments();
     const first = Math.max(0, segments.findLastIndex((s) => s.start <= from));
@@ -123,12 +127,14 @@ export class Player {
       if (segment.start > to) break;
       const tape = this.#tape(segment).seek(from);
       for (const s of tape.sources.values()) {
-        if (s.universe === key && s.device === device) add(from, s.levels[channel]!);
+        if (s.universe === key && s.device === device) add(Math.max(from, segment.start), s);
       }
       tape.play(to, (e) => {
-        if (e.type !== 'levels') return;
+        if (!('index' in e)) return;
         const s = tape.sources.get(e.index);
-        if (s?.universe === key && s.device === device) add(e.at, s.levels[channel]!);
+        if (s?.universe !== key || s.device !== device) return;
+        // That it was gone became clear later than it was.
+        add(e.type === 'gone' ? Math.max(from, e.last) : e.at, s);
       });
     }
     return points;

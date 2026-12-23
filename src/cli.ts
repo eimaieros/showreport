@@ -10,9 +10,10 @@ import { DropCounter } from './net/drops.ts';
 import { Ear, interfaces } from './net/listen.ts';
 import { ARTNET_PORT } from './protocol/artnet.ts';
 import { SACN_PORT } from './protocol/sacn.ts';
-import { DiskStore, lastEvening, readFolder } from './record/disk.ts';
+import { DiskStore, readFolder } from './record/disk.ts';
 import { MemoryStore } from './record/memory.ts';
-import { past, pastOf } from './record/past.ts';
+import { pastOf } from './record/past-thread.ts';
+import { lastEvening, past } from './record/past.ts';
 import { readEvening, type Evening } from './record/player.ts';
 import { clock, report } from './report.ts';
 import { serve } from './server.ts';
@@ -120,7 +121,8 @@ async function main(): Promise<void> {
 
   let ear: Ear | null = null;
   if (values.demo) {
-    const show = play(badEvening);
+    // Twenty-four minutes are over before the page opens. At half the rate that takes a second or two.
+    const show = play({ ...badEvening, rate: 20 });
     let next = show.next();
     const advance = () => {
       for (; !next.done && from + next.value.at <= now(); next = show.next()) {

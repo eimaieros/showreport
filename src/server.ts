@@ -11,7 +11,7 @@ import { frameNow, frameThen, packFrame, type State } from './feed.ts';
 import type { Past } from './record/past.ts';
 import { clock, report } from './report.ts';
 import { splitKey, type UniverseKey } from './watch/incident.ts';
-import type { Watcher } from './watch/watcher.ts';
+import type { Source, Watcher } from './watch/watcher.ts';
 
 /** News goes out at most this often, and never takes more than a twentieth of the time. */
 const NEWS = 250;
@@ -57,14 +57,14 @@ export async function serve(options: ServerOptions): Promise<Server> {
     return known;
   };
 
-  watcher.listen({
-    source: () => (news = true),
-    gone: () => (news = true),
-    incident: () => (news = true),
-    levels: (s) => {
-      for (const c of clients) if (c.universe === s.universe) c.dirty = true;
-    },
-  });
+  const moved = (s: Source) => {
+    for (const c of clients) if (c.universe === s.universe) c.dirty = true;
+  };
+  const cameOrWent = (s: Source) => {
+    news = true;
+    moved(s);
+  };
+  watcher.listen({ levels: moved, source: cameOrWent, gone: cameOrWent, incident: () => (news = true) });
 
   const server = http.createServer((request, response) => {
     answer(request, response).catch((error: Error) => {

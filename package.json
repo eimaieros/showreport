@@ -7,16 +7,18 @@
     "showreport": "dist/showreport.mjs"
   },
   "files": [
-    "dist"
+    "dist/showreport.mjs"
   ],
   "scripts": {
     "dev": "node src/cli.ts --demo",
-    "dev:web": "vite web",
+    "dev:web": "vite",
     "test": "node --test \"test/*.test.ts\"",
     "check": "tsc -p . && tsc -p web",
-    "build": "vite build web && node tools/bundle.ts",
+    "build": "vite build && node tools/bundle.ts",
+    "build:demo": "vite build --mode demo",
+    "e2e": "node tools/e2e.ts",
     "bench": "node tools/bench.ts",
-    "e2e": "node tools/e2e.ts"
+    "prepare": "npm run build"
   },
   "engines": {
     "node": ">=22.18"
@@ -37,11 +39,6 @@
     "monitoring",
     "stage"
   ],
-  "dependencies": {
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "ws": "^8.23.4"
-  },
   "devDependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
     "@types/node": "^22.20.8",
@@ -51,7 +48,11 @@
     "@vitejs/plugin-react": "^6.4.0",
     "esbuild": "^0.28.2",
     "fast-check": "^5.0.1",
+    "playwright": "^1.63.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.5",
+    "ws": "^8.23.4"
   }
 }

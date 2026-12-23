@@ -109,6 +109,17 @@ test('one channel over time has a point for every change, across files', () => {
   assert.ok(found.length > 50);
 });
 
+test('a sender that stops leaves a gap in its channel, and no longer than it was gone', () => {
+  const { store, station } = night(small, 1);
+  const { device, spans } = station.watcher.sources[0]!;
+  const points = new Player(() => store.segments).channel('sacn:1', device, 0, DOORS + 20_000, DOORS + 50_000);
+  const gone = points.filter((p) => p.level === null);
+  assert.equal(gone.length, 1);
+  const back = points[points.indexOf(gone[0]!) + 1]!;
+  assert.ok(Math.abs(gone[0]!.at - spans[0]!.to!) <= 1);
+  assert.ok(Math.abs(back.at - spans[1]!.from) <= 1);
+});
+
 test('a file cut off at any byte gives everything up to there, and never an error', () => {
   const store = new MemoryStore();
   const station = new Station(store);

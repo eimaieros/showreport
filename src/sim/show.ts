@@ -131,13 +131,19 @@ export function look(seed: number, universe: number, t: number, out: Uint8Array)
     const before = levelsOf(seed, cue - 1, universe);
     for (let i = 0; i < 512; i++) out[i] = Math.round(before[i]! + (now[i]! - before[i]!) * faded);
   }
-  if (cue % 3 === 0) return;
+  if (faded < 1) sway(universe, cue - 1, t, 1 - faded, out);
+  sway(universe, cue, t, Math.min(1, faded), out);
+}
+
+/** In a cue that moves, every other fixture sways. `part` is how far the cue has faded in. */
+function sway(universe: number, cue: number, t: number, part: number, out: Uint8Array): void {
+  if (cue < 0 || cue % 3 === 0) return;
   for (let f = cue % 2; f < 512 / FIXTURE; f += 2) {
     const base = f * FIXTURE;
-    const wave = Math.sin(t * 2.2 + f * 0.7 + universe);
+    const wave = Math.sin(t * 2.2 + f * 0.7 + universe) * part;
     out[base] = clamp(out[base]! + 60 * wave);
-    out[base + 5] = clamp(128 + 90 * wave);
-    out[base + 6] = clamp(128 + 70 * Math.cos(t * 1.7 + f));
+    out[base + 5] = clamp(out[base + 5]! + 90 * wave);
+    out[base + 6] = clamp(out[base + 6]! + 70 * Math.cos(t * 1.7 + f) * part);
   }
 }
 

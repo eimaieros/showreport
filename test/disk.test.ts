@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { DiskStore, eveningAt, lastEvening, readFolder } from '../src/record/disk.ts';
+import { DiskStore, readFolder } from '../src/record/disk.ts';
+import { eveningAt, lastEvening } from '../src/record/past.ts';
 import { Player, readEvening } from '../src/record/player.ts';
 import { play, type Rig } from '../src/sim/show.ts';
 import { Station } from '../src/station.ts';
@@ -58,6 +59,18 @@ test('the file being written can be read while it is written', (t) => {
   for (const p of play(rig, 20_000, 25_000)) station.receive(p.protocol, p.bytes, p.address, DOORS + p.at);
   store.flush();
   assert.deepEqual(player.universe('sacn:1', DOORS + 25_000)[0]!.levels, station.watcher.sources[0]!.levels);
+  station.recorder.close();
+  return store.settled();
+});
+
+test('a new file can be read from the moment it is there', (t) => {
+  const dir = folder(t);
+  const store = new DiskStore(dir, roomy);
+  const station = record(store, 1);
+  assert.equal(new Player(() => readFolder(dir)).universe('sacn:1', DOORS + 1000).length, 0);
+  // Between opening a file and writing its first bytes there is a moment too.
+  fs.writeFileSync(path.join(dir, '20261223T200000.000Z.srec'), '');
+  assert.equal(readFolder(dir).length, 1);
   station.recorder.close();
   return store.settled();
 });

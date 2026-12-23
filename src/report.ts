@@ -1,7 +1,7 @@
 /** Turns incidents into sentences a person on a break can read. */
 
 import type { Evening } from './record/player.ts';
-import { compareKeys, severity, splitKey, type Incident, type UniverseKey } from './watch/incident.ts';
+import { compareKeys, severity, splitKey, universeKey, type Incident, type UniverseKey } from './watch/incident.ts';
 
 export interface Line {
   from: number;
@@ -126,8 +126,14 @@ function sayGoodnight(e: Evening, off: Incident[]): Line {
   };
 }
 
-const universesOf = (g: Incident[]) =>
-  [...new Set(g.flatMap((i) => ('universe' in i ? [i.universe] : [])))].sort(compareKeys);
+/** The universes on which it could be seen. */
+function universesOf(g: Incident[]): UniverseKey[] {
+  const keys = g.flatMap((i) => {
+    if (i.kind === 'node') return i.outputs.map((u) => universeKey('artnet', u));
+    return 'universe' in i ? [i.universe] : [];
+  });
+  return [...new Set(keys)].sort(compareKeys);
+}
 
 /** Everything that happened, one line each. `now` is when somebody asks. */
 export function lines(e: Evening, now = e.to): Line[] {
@@ -217,11 +223,13 @@ function say(group: Incident[], lasted: number | null): { text: string; hint: st
         hint: 'Look for Wi-Fi on the way, a damaged cable, or a switch that floods every port with multicast.',
       };
     }
-    case 'node':
+    case 'node': {
+      const feeds = i.outputs.length > 0 ? ` It feeds ${universesInWords(universesOf([i]))}.` : '';
       return {
-        text: `Node ${who(i)} stopped answering${forTime}${still}.`,
+        text: `Node ${who(i)} stopped answering${forTime}${still}.${feeds}`,
         hint: 'Check its power and its cable. Lights behind it may have held their last look.',
       };
+    }
     case 'garbage':
       return {
         text: `${i.address} sent ${i.count === 1 ? 'a packet' : `${i.count} packets`} to the ${PROTOCOL[i.protocol]} port that ${i.count === 1 ? "isn't" : "aren't"} ${PROTOCOL[i.protocol]} (${i.why}).`,

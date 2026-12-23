@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { gunzipSync, gzip } from 'node:zlib';
-import { readStart } from './format.ts';
+import { HEADER, readStart } from './format.ts';
 import type { Segment } from './player.ts';
 import type { Store } from './recorder.ts';
 
@@ -117,6 +117,7 @@ export class DiskStore implements Store {
     }
     this.segments.push(new DiskSegment(file, start, false, 0));
     this.write(header);
+    this.flush();
     this.#flush = setInterval(() => this.flush(), FLUSH);
     this.#sync = setInterval(() => {
       if (!this.#dirty || this.#fd === null) return;
@@ -227,7 +228,9 @@ export function readFolder(dir: string): DiskSegment[] {
     // Sorted, so when there are both, the plain one comes first and that will do.
     if (start === null || found.has(start)) continue;
     const size = fs.statSync(file, { throwIfNoEntry: false })?.size;
-    if (size !== undefined) found.set(start, new DiskSegment(file, start, name.endsWith(PACKED), size));
+    // Only just opened: there is nothing in it yet.
+    if (size === undefined || size < HEADER) continue;
+    found.set(start, new DiskSegment(file, start, name.endsWith(PACKED), size));
   }
   const segments = [...found.values()].sort((a, b) => a.start - b.start);
   // Only the last one can still be growing.
@@ -247,22 +250,4 @@ function startOf(file: string): number | null {
   } catch {
     return null;
   }
-}
-
-/** If the recorder was off for longer than this, it was another evening. */
-const NIGHT = 4 * 3600_000;
-
-/** The files of the evening that was going on at `at`, up to then. */
-export function eveningAt<S extends Segment>(segments: readonly S[], at: number): S[] {
-  const earlier = segments.filter((s) => s.start < at);
-  let first = earlier.length;
-  let next = at;
-  while (first > 0 && next - earlier[first - 1]!.start < NIGHT) next = earlier[--first]!.start;
-  return earlier.slice(first);
-}
-
-/** The files of the last evening there was, whenever that may have been. */
-export function lastEvening<S extends Segment>(segments: readonly S[]): S[] {
-  const last = segments.at(-1);
-  return last ? eveningAt(segments, last.start + 1) : [];
 }

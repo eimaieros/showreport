@@ -1,0 +1,570 @@
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+
+/*
+ * The blue is the light behind a stage: enough to see by, not enough to be seen
+ * from the house. Amber is the only warm colour, and only for what went wrong.
+ */
+:root {
+  --ground: #17174a;
+  --raised: #24246a;
+  --edge: #33338a;
+  --activity: #5f62c4;
+  --picked: #a3a5f2;
+  --text: #e9eaff;
+  --dim: #b4b7ec;
+  --trouble: #ffb02e;
+  --lamp: #fffbf0;
+  --sender-1: #5b9dff;
+  --sender-2: #1f9d74;
+  --sender-3: #e06ab2;
+  --gutter: 16px;
+  color-scheme: dark;
+}
+
+*,
+*::before {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--ground);
+  color: var(--text);
+  font: 17px/1.5 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  font-feature-settings: 'tnum';
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2,
+p,
+ol,
+ul,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+h1 {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-size: 23px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.18em;
+  text-decoration-color: var(--activity);
+}
+
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+select {
+  min-height: 40px;
+  padding: 0 13px;
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+button:hover,
+select:hover {
+  background: var(--edge);
+}
+
+.whole {
+  white-space: nowrap;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wait {
+  padding: 20vh var(--gutter);
+  text-align: center;
+}
+
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 22px max(var(--gutter), env(safe-area-inset-right)) 28px max(var(--gutter), env(safe-area-inset-left));
+}
+
+header p {
+  margin-top: 4px;
+  color: var(--dim);
+}
+
+header .intro p {
+  color: var(--text);
+}
+
+.lost {
+  margin-top: 14px;
+  padding: 10px 14px;
+  background: var(--trouble);
+  color: var(--ground);
+  font-weight: 600;
+}
+
+.intro {
+  max-width: 62ch;
+  margin-top: 14px;
+}
+
+.intro p + p {
+  margin-top: 8px;
+}
+
+/* The evening */
+
+.strip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 10px;
+  margin-top: 46px;
+}
+
+.strip-names {
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.strip-names span {
+  display: flex;
+  align-items: center;
+  line-height: 1;
+}
+
+.strip-names .here {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.strip-plot {
+  position: relative;
+}
+
+.strip-plot canvas {
+  display: block;
+  width: 100%;
+}
+
+.strip-plot input {
+  position: absolute;
+  inset: -26px 0 0;
+  width: 100%;
+  height: calc(100% + 26px);
+  margin: 0;
+  background: none;
+  appearance: none;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.strip-plot input::-webkit-slider-runnable-track {
+  height: 100%;
+}
+
+.strip-plot input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 100%;
+  background: none;
+}
+
+.strip-plot input::-moz-range-track {
+  height: 100%;
+}
+
+.strip-plot input::-moz-range-thumb {
+  width: 1px;
+  height: 100%;
+  border: 0;
+  background: none;
+}
+
+.playhead {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+}
+
+.playhead span {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  padding: 1px 6px;
+  background: var(--text);
+  color: var(--ground);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+/* On a phone the report and the levels take turns */
+
+.views {
+  display: flex;
+  margin-top: 14px;
+  border-bottom: 1px solid var(--edge);
+}
+
+.views a {
+  flex: 1;
+  padding: 9px 0;
+  text-align: center;
+  text-decoration: none;
+  color: var(--dim);
+  border-bottom: 3px solid transparent;
+}
+
+.views a[aria-current] {
+  color: var(--text);
+  font-weight: 650;
+  border-color: var(--text);
+}
+
+main {
+  margin-top: 22px;
+}
+
+@media (max-width: 939.98px) {
+  .page[data-looking='true'] :is(.sheet, header),
+  .page[data-looking='false'] .look {
+    display: none;
+  }
+}
+
+/* The report */
+
+.sheet > p {
+  margin-top: 8px;
+  max-width: 60ch;
+}
+
+.sheet > * + h2 {
+  margin-top: 32px;
+}
+
+.lines {
+  list-style: none;
+  margin-top: 6px;
+}
+
+.line {
+  position: relative;
+  display: grid;
+  grid-template-columns: 4.6em minmax(0, 1fr);
+  gap: 0 10px;
+  padding: 11px 10px 11px 0;
+}
+
+.line + .line {
+  border-top: 1px solid var(--edge);
+}
+
+.line a {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.line[data-severity='problem'] a {
+  color: var(--trouble);
+}
+
+/* The whole line takes you there */
+.line a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.line:hover,
+.line[data-here] {
+  background: var(--raised);
+  box-shadow: -10px 0 var(--raised);
+}
+
+.line[data-here]::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -10px;
+  width: 3px;
+  background: var(--text);
+}
+
+.line p {
+  text-wrap: pretty;
+}
+
+.hint {
+  margin-top: 3px;
+  color: var(--dim);
+}
+
+.who {
+  list-style: none;
+  margin-top: 8px;
+}
+
+.who li + li {
+  margin-top: 8px;
+}
+
+.take {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 26px;
+}
+
+/* What the lights were told */
+
+.when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.when h2 {
+  min-width: 4.1em;
+}
+
+.when label {
+  margin-left: auto;
+}
+
+.when select {
+  padding: 0 4px 0 10px;
+}
+
+.happening {
+  padding-left: 12px;
+  border-left: 3px solid var(--dim);
+}
+
+.happening[data-severity='problem'] {
+  border-color: var(--trouble);
+}
+
+.senders {
+  margin-top: 12px;
+}
+
+.senders label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  cursor: pointer;
+}
+
+/* The ring is also the key to the lines further down */
+.senders input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 3px solid;
+  border-radius: 50%;
+  appearance: none;
+}
+
+.senders input:checked {
+  background: currentColor;
+  box-shadow: inset 0 0 0 2px var(--ground);
+}
+
+.senders b {
+  color: var(--text);
+}
+
+.senders span {
+  color: var(--dim);
+}
+
+.channel i {
+  display: inline-block;
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.lamps {
+  display: block;
+  width: 100%;
+  /* 32 by 16, and room for the numbers on the left */
+  height: calc((100cqw - 30px) / 2);
+  margin-top: 10px;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.look {
+  container-type: inline-size;
+}
+
+.lamps ~ p {
+  margin-top: 8px;
+}
+
+.channel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  margin-top: 8px;
+}
+
+.channel input {
+  width: 4.6em;
+  min-height: 40px;
+  padding: 0 0 0 10px;
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+}
+
+.channel i {
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.tape {
+  display: block;
+  width: 100%;
+  height: 132px;
+  margin-top: 10px;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.tape:active {
+  cursor: grabbing;
+}
+
+footer {
+  margin-top: 40px;
+  color: var(--dim);
+  font-size: 15px;
+}
+
+@media (min-width: 940px) {
+  :root {
+    --gutter: 32px;
+  }
+
+  h1 {
+    font-size: 42px;
+  }
+
+  .page {
+    padding-top: 34px;
+  }
+
+  header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 48px;
+  }
+
+  .intro {
+    margin-top: 2px;
+  }
+
+  .views {
+    display: none;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 48px;
+    margin-top: 34px;
+    align-items: start;
+  }
+
+  /* The report is next to it, with this line lit */
+  .happening {
+    display: none;
+  }
+
+  .look {
+    position: sticky;
+    top: 24px;
+  }
+}
+
+/* On paper it is a report and nothing else */
+@media print {
+  :root {
+    --ground: #fff;
+    --raised: #fff;
+    --edge: #999;
+    --text: #000;
+    --dim: #444;
+    --trouble: #000;
+  }
+
+  .strip,
+  .views,
+  .look,
+  .take,
+  .intro,
+  .page > footer {
+    display: none !important;
+  }
+
+  main {
+    display: block;
+  }
+
+  .page[data-looking] :is(.sheet, header) {
+    display: block !important;
+  }
+
+  .line {
+    break-inside: avoid;
+  }
+}

@@ -1,15 +1,6 @@
-/**
- * Looking back, on a thread of its own.
- *
- * Reading a recording takes the computer a while, and a recorder that is busy
- * reading isn't listening. This way ten people can go through the evening on
- * their phones and the network is still heard, and after a crash the program
- * listens again at once and finds out later what happened before.
- */
+/** Questions about what was recorded. */
 
-import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import type { UniverseKey } from '../watch/incident.ts';
-import { eveningAt, readFolder } from './disk.ts';
 import { Player, readEvening, type Evening, type Moment, type Point, type Segment } from './player.ts';
 
 export interface Past {
@@ -19,7 +10,6 @@ export interface Past {
   channel(key: UniverseKey, device: string, channel: number, from: number, to: number): Promise<Point[]>;
 }
 
-/** On this thread, for recordings that are in memory. */
 export function past(segments: () => readonly Segment[]): Past {
   const player = new Player(segments);
   return {
@@ -29,54 +19,20 @@ export function past(segments: () => readonly Segment[]): Past {
   };
 }
 
-type Question = { [K in keyof Past]: { id: number; ask: K; with: Parameters<Past[K]> } }[keyof Past];
-type Answer = { id: number; answer: unknown } | { id: number; error: Error };
+/** If the recorder was off for longer than this, it was another evening. */
+const NIGHT = 4 * 3600_000;
 
-export function pastOf(dir: string): Past & { close(): Promise<number> } {
-  // This same file, or the whole program once it is a single file. What tells
-  // the two threads apart is at the bottom.
-  const worker = new Worker(new URL(import.meta.url), { workerData: { recordings: dir } });
-  const waiting = new Map<number, { resolve(x: unknown): void; reject(e: Error): void }>();
-  let last = 0;
-  worker.on('message', (a: Answer) => {
-    const w = waiting.get(a.id);
-    waiting.delete(a.id);
-    if ('error' in a) w?.reject(a.error);
-    else w?.resolve(a.answer);
-  });
-  worker.on('error', (error) => {
-    for (const w of waiting.values()) w.reject(error);
-    waiting.clear();
-  });
-  const ask = <K extends keyof Past>(what: K, ...question: Parameters<Past[K]>) =>
-    new Promise((resolve, reject) => {
-      waiting.set(++last, { resolve, reject });
-      worker.postMessage({ id: last, ask: what, with: question });
-    }) as ReturnType<Past[K]>;
-  return {
-    evening: (...q) => ask('evening', ...q),
-    universe: (...q) => ask('universe', ...q),
-    channel: (...q) => ask('channel', ...q),
-    close: () => worker.terminate(),
-  };
+/** The files of the evening that was going on at `at`, up to then. */
+export function eveningAt<S extends Segment>(segments: readonly S[], at: number): S[] {
+  const earlier = segments.filter((s) => s.start < at);
+  let first = earlier.length;
+  let next = at;
+  while (first > 0 && next - earlier[first - 1]!.start < NIGHT) next = earlier[--first]!.start;
+  return earlier.slice(first);
 }
 
-if (!isMainThread && workerData?.recordings) {
-  const known = new Map<number, Segment & { file: string; final: boolean }>();
-  const here = past(() =>
-    readFolder(workerData.recordings).map((s) => {
-      const before = known.get(s.start);
-      if (!before) known.set(s.start, s);
-      // The same recording, perhaps compressed by now. Whoever has it open can keep it.
-      return before ? Object.assign(before, { file: s.file, final: s.final }) : s;
-    }),
-  );
-  parentPort!.on('message', async (q: Question) => {
-    try {
-      const answer = await (here[q.ask] as (...x: unknown[]) => Promise<unknown>)(...q.with);
-      parentPort!.postMessage({ id: q.id, answer } satisfies Answer);
-    } catch (error) {
-      parentPort!.postMessage({ id: q.id, error: error as Error } satisfies Answer);
-    }
-  });
+/** The files of the last evening there was, whenever that may have been. */
+export function lastEvening<S extends Segment>(segments: readonly S[]): S[] {
+  const last = segments.at(-1);
+  return last ? eveningAt(segments, last.start + 1) : [];
 }

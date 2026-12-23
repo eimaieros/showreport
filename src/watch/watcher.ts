@@ -221,6 +221,7 @@ export class Watcher {
         kind: 'node',
         name: node.name,
         address: node.address,
+        outputs: node.outputs,
       };
       this.#nodeIncidents.set(id, incident);
       this.#add(incident);

@@ -61,6 +61,8 @@ export interface NodeLost extends Base {
   kind: 'node';
   name: string;
   address: string;
+  /** The Art-Net universes it turns into light. */
+  outputs: number[];
 }
 
 /** Something sending packets to a lighting port that aren't lighting. */
