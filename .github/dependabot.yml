@@ -4,11 +4,13 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
     commit-message: { prefix: "ci" }
 
   - package-ecosystem: npm
     directory: /
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
     commit-message: { prefix: "deps" }
     ignore:
       # Types for a later Node would let in what Node 22 doesn't have, and

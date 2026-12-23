@@ -4,4 +4,3 @@ showreport-data/
 *.srec
 *.srec.gz
 *.log
-tests.tap
