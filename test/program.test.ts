@@ -76,9 +76,9 @@ after(async () => {
 test('hears both protocols and says who is sending', async () => {
   await send(1500);
   const s = await state();
-  assert.deepEqual(s.sending.map((u) => u.universe).sort(), ['artnet:2', 'sacn:7']);
-  assert.equal(s.sending.find((u) => u.universe === 'sacn:7')!.sources[0]!.name, 'Real desk');
-  assert.equal(s.folder, dir);
+  assert.deepEqual(s.evening.activity.map((a) => a.universe), ['sacn:7', 'artnet:2']);
+  assert.equal(s.evening.devices.find((d) => d.universes.includes('sacn:7'))!.name, 'Real desk');
+  assert.ok(s.listening.length > 0);
 });
 
 test('a screen that follows a universe gets its levels as they change', async () => {

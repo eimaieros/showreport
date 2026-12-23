@@ -82,7 +82,8 @@ export async function serve(options: ServerOptions): Promise<Server> {
     switch (url.pathname) {
       case '/report.md': {
         const zone = q.get('zone') ?? undefined;
-        const text = report(state().evening, clock(zone && isZone(zone) ? zone : undefined));
+        const { evening, now } = state();
+        const text = report(evening, clock(zone && isZone(zone) ? zone : undefined), now);
         return send(response, 200, 'text/markdown; charset=utf-8', text);
       }
       case '/api/state':

@@ -25,7 +25,13 @@ export function night(rig: Rig, minutes: number): Night {
   const store = new MemoryStore();
   const station = new Station(store);
   const end = minutes * 60_000;
-  for (const p of play(rig, 0, end)) station.receive(p.protocol, p.bytes, p.address, DOORS + p.at);
+  let heard = 0;
+  for (const p of play(rig, 0, end)) {
+    station.receive(p.protocol, p.bytes, p.address, DOORS + p.at);
+    heard = p.at;
+  }
+  // After the last packet time still goes by, a second at a time.
+  for (let t = heard; t < end; t += 1000) station.pass(DOORS + t);
   station.pass(DOORS + end);
   const evening = readEvening(store.segments)!;
   return {
@@ -33,7 +39,7 @@ export function night(rig: Rig, minutes: number): Night {
     store,
     evening,
     incidents: station.watcher.incidents,
-    said: lines(evening.incidents, evening.to).map((l) => l.text),
+    said: lines(evening).map((l) => l.text),
     page: report(evening, clock('UTC')),
   };
 }

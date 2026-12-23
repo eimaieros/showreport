@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util';
 import { isMainThread } from 'node:worker_threads';
 import { assets } from './assets.ts';
 import { join, live } from './evening.ts';
-import { nodes, sending, type State } from './feed.ts';
+import { nodes, type State } from './feed.ts';
 import { DropCounter } from './net/drops.ts';
 import { Ear, interfaces } from './net/listen.ts';
 import { ARTNET_PORT } from './protocol/artnet.ts';
@@ -14,7 +14,7 @@ import { DiskStore, lastEvening, readFolder } from './record/disk.ts';
 import { MemoryStore } from './record/memory.ts';
 import { past, pastOf } from './record/past.ts';
 import { readEvening, type Evening } from './record/player.ts';
-import { report } from './report.ts';
+import { clock, report } from './report.ts';
 import { serve } from './server.ts';
 import { badEvening, play } from './sim/show.ts';
 import { Station } from './station.ts';
@@ -81,7 +81,7 @@ async function main(): Promise<void> {
     const folder = positionals[1] ?? values.folder;
     const evening = fs.existsSync(folder) ? readEvening(lastEvening(readFolder(folder))) : null;
     if (!evening) throw new Error(`There is no recording in ${folder}.`);
-    return void process.stdout.write(report(evening));
+    return void process.stdout.write(report(evening, clock(), Date.now()));
   }
   if (positionals.length > 0) throw new Error(`I don't know "${positionals[0]}". Try --help.`);
 
@@ -109,10 +109,9 @@ async function main(): Promise<void> {
     return {
       now: at,
       evening: before ? join(before, mine) : mine,
-      sending: sending(station.watcher),
       nodes: nodes(station.watcher),
-      folder: disk ? path.resolve(disk.dir) : null,
-      bytes: disk ? disk.bytes : 0,
+      listening: values.demo ? [] : interfaces(values.address).map((i) => i.address),
+      bytes: disk ? disk.bytes : null,
     };
   };
 

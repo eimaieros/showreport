@@ -59,6 +59,11 @@ export function universesInWords(keys: UniverseKey[]): string {
  * happened, so it gets one line.
  */
 function together(a: Incident, b: Incident, now: number): boolean {
+  // A media server that dies stops sending and stops answering.
+  if (a.kind === 'node' && b.kind === 'silent') return together(b, a, now);
+  if (a.kind === 'silent' && b.kind === 'node') {
+    return a.source.address === b.address && Math.abs(a.openedAt - b.openedAt) < 5000;
+  }
   if (a.kind !== b.kind) return false;
   const endA = a.closedAt ?? now;
   const endB = b.closedAt ?? now;
@@ -78,26 +83,78 @@ function together(a: Incident, b: Incident, now: number): boolean {
   return false;
 }
 
-export function lines(incidents: readonly Incident[], now: number): Line[] {
+/** When nothing has been sent for this long, the evening is over. */
+const OVER = 10 * 60_000;
+/** How long a crew takes to switch everything off. */
+const GET_OUT = 15 * 60_000;
+
+/** The last time anybody sent anything. */
+const lastSent = (e: Evening) => Math.max(...e.activity.flatMap((a) => a.spans.map((s) => s.to)));
+
+/**
+ * At the end of the night everything is switched off, and to a recorder that
+ * looks like a disaster. These are the silences that belong to it. Until ten
+ * minutes have gone by it could still be one, and is reported as one.
+ */
+function goodnight(e: Evening, now: number): Incident[] {
+  const last = lastSent(e);
+  const everyoneGone = e.to - last > 2000;
+  if (!everyoneGone || now - last < OVER) return [];
+  return e.incidents.filter(
+    (i) => (i.kind === 'silent' || i.kind === 'node') && i.closedAt === null && i.openedAt > last - GET_OUT,
+  );
+}
+
+function sayGoodnight(e: Evening, off: Incident[]): Line {
+  const from = Math.min(...off.map((i) => i.openedAt));
+  const to = Math.max(lastSent(e), ...off.map((i) => i.openedAt));
+  const names = new Map<string, string>();
+  for (const i of off) {
+    if (i.kind === 'silent') names.set(i.source.address, i.source.name);
+    else if (i.kind === 'node' && !names.has(i.address)) names.set(i.address, `node ${i.name}`);
+  }
+  const who = names.size > 4 ? `${names.size} senders and nodes` : list([...names.values()]);
+  const within = to - from > 5000 ? ` within ${duration(to - from)}` : '';
+  return {
+    from,
+    to,
+    severity: 'note',
+    text: `The evening ended: ${who} stopped${within}, and nothing has been sent since.`,
+    hint: 'If it was not supposed to end here, this is the one to look into.',
+    universes: universesOf(off),
+    incidents: off,
+  };
+}
+
+const universesOf = (g: Incident[]) =>
+  [...new Set(g.flatMap((i) => ('universe' in i ? [i.universe] : [])))].sort(compareKeys);
+
+/** Everything that happened, one line each. `now` is when somebody asks. */
+export function lines(e: Evening, now = e.to): Line[] {
+  const off = goodnight(e, now);
   const groups: Incident[][] = [];
-  for (const i of [...incidents].sort((a, b) => a.openedAt - b.openedAt || a.id - b.id)) {
-    const group = groups.find((g) => g.some((x) => together(x, i, now)));
+  for (const i of [...e.incidents].sort((a, b) => a.openedAt - b.openedAt || a.id - b.id)) {
+    if (off.includes(i)) continue;
+    const group = groups.find((g) => g.some((x) => together(x, i, e.to)));
     if (group) group.push(i);
     else groups.push([i]);
   }
-  return groups.map((g) => {
+  const all = groups.map((g): Line => {
+    const kind = (g.find((i) => i.kind !== 'node') ?? g[0]!).kind;
+    const main = g.filter((i) => i.kind === kind);
     const from = Math.min(...g.map((i) => i.openedAt));
     const open = g.some((i) => i.closedAt === null);
     const to = open ? null : Math.max(...g.map((i) => i.closedAt!));
     return {
       from,
       to,
-      severity: severity(g[0]!),
-      ...say(g, to === null ? null : to - from),
-      universes: [...new Set(g.flatMap((i) => ('universe' in i ? [i.universe] : [])))].sort(compareKeys),
+      severity: severity(main[0]!),
+      ...say(main, to === null ? null : to - from),
+      universes: universesOf(g),
       incidents: g,
     };
   });
+  return off.length > 0 ? [...all, sayGoodnight(e, off)] : all;
 }
 
 const who = (s: { name: string; address: string }) => (s.name === s.address ? s.name : `${s.name} (${s.address})`);
@@ -195,8 +252,8 @@ export function clock(timeZone?: string): Clock {
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** The whole report, as Markdown that also reads well as plain text in an email. */
-export function report(evening: Evening, c: Clock = clock()): string {
-  const all = lines(evening.incidents, evening.to);
+export function report(evening: Evening, c: Clock = clock(), now = evening.to): string {
+  const all = lines(evening, now);
   const problems = all.filter((l) => l.severity === 'problem');
   const notes = all.filter((l) => l.severity === 'note');
   const universes = evening.activity.map((a) => a.universe);

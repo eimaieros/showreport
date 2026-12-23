@@ -7,12 +7,12 @@ import type { Watcher } from './watch/watcher.ts';
 export interface State {
   now: number;
   evening: Evening;
-  /** Who is sending each universe right now. */
-  sending: { universe: UniverseKey; sources: SourceRef[] }[];
+  /** The Art-Net nodes that have answered. */
   nodes: { name: string; address: string; outputs: number[]; answering: boolean }[];
-  /** Null when nothing is being kept, as in the demo. */
-  folder: string | null;
-  bytes: number;
+  /** The addresses it listens on. */
+  listening: string[];
+  /** The size of what is written down. Null when nothing is kept, as in the demo. */
+  bytes: number | null;
 }
 
 /** The levels of everyone on one universe at one time. */
@@ -24,21 +24,13 @@ export interface Frame {
 
 /** Where the screen gets its data: a recorder on the network, or the one inside the page. */
 export interface Feed {
-  subscribe(see: (state: State) => void): () => void;
+  /** Null when the recorder can't be reached. */
+  subscribe(see: (state: State | null) => void): () => void;
   /** Frames as they come in, until the returned function is called. */
   follow(universe: UniverseKey, see: (frame: Frame) => void): () => void;
   /** The frame at some moment in the past. */
   frame(universe: UniverseKey, at: number): Promise<Frame>;
   channel(universe: UniverseKey, device: string, channel: number, from: number, to: number): Promise<Point[]>;
-}
-
-export function sending(watcher: Watcher): State['sending'] {
-  return [...watcher.universes.values()].map((u) => ({
-    universe: u.key,
-    sources: u.sources
-      .filter((s) => s.live)
-      .map(({ device, name, address, priority }) => ({ device, name, address, priority })),
-  }));
 }
 
 export const nodes = (watcher: Watcher): State['nodes'] =>
