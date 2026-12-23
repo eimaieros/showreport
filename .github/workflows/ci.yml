@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push: { branches: [main] }
+  pull_request: { branches: [main] }
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      # Builds the page and the single file as well: `prepare` does.
+      - run: npm ci
+      # `tee` always succeeds. Without pipefail a failing suite would be green.
+      - name: Tests
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap "test/*.test.ts" | tee tests.tap
+      - name: The README has the right number of tests
+        run: node tools/count.ts tests.tap
+      - run: npm run check
+
+  # The laptop at the lighting desk is seldom a Linux one, and sockets and files
+  # are where systems differ.
+  elsewhere:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:demo
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run e2e

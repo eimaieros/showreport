@@ -1,0 +1,17 @@
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    commit-message: { prefix: "ci" }
+
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    commit-message: { prefix: "deps" }
+    ignore:
+      # Types for a later Node would let in what Node 22 doesn't have, and
+      # package.json promises 22.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
