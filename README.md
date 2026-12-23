@@ -1,7 +1,6 @@
 # showreport
 
 [![CI](https://github.com/eimaieros/showreport/actions/workflows/ci.yml/badge.svg)](https://github.com/eimaieros/showreport/actions/workflows/ci.yml)
-![77 tests](https://img.shields.io/badge/tests-77-brightgreen)
 ![No dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -35,6 +34,11 @@ is for afterwards. It keeps every level of every channel, so you can go back to
 19:34:11 and look, and it reads the whole evening for you and writes the page
 you would want to find in your mail the next morning.
 
+If you know your patch and need the names of the lamps that went dark, look at
+[Lighting Watchdog](https://squaresmile.de/lighting-watchdog) too. It logs
+dropouts on macOS and Windows, by fixture. This one speaks of universes and
+channels.
+
 ## Run it
 
 It needs [Node](https://nodejs.org) 22.18 or later.
@@ -51,7 +55,8 @@ it prints on any phone.
 Many lighting networks aren't online. For one of those, take `showreport.mjs`
 along, from the [latest release](https://github.com/eimaieros/showreport/releases/latest).
 The program, the page and all they need are in that one file:
-`node showreport.mjs`.
+`node showreport.mjs`. GitHub signs which commit it was built from, and
+`gh attestation verify showreport.mjs --repo eimaieros/showreport` checks that.
 
 | Option | | Default |
 |---|---|---|
@@ -172,7 +177,7 @@ web/            the page (React), for the recorder and for the demo
 TypeScript that Node runs as it is: `npm ci`, then `npm run dev`.
 
 ```bash
-npm test          # 77 tests, with real sockets and a real crash
+npm test          # with real sockets and a real crash
 npm run check     # types
 npm run e2e       # the finished file, in a real browser
 npm run bench     # the numbers above, on your computer
