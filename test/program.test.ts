@@ -153,8 +153,11 @@ test('the same evening goes on, and the report can be read without the program',
 
   program.child.kill('SIGTERM');
   await exited(program.child);
-  const names = fs.readdirSync(dir);
-  assert.ok(names.length >= 2 && names.every((n) => n.endsWith('.srec.gz')), names.join());
+  // Windows has no way to ask a program to stop. There it is one more crash.
+  if (process.platform !== 'win32') {
+    const names = fs.readdirSync(dir);
+    assert.ok(names.length >= 2 && names.every((n) => n.endsWith('.srec.gz')), names.join());
+  }
 
   const child = spawn(process.execPath, [CLI, 'report', dir]);
   let printed = '';
