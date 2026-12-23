@@ -48,9 +48,9 @@ npx github:eimaieros/showreport report    # print the report of the last evening
 Plug the computer into the lighting network with a cable, and open the address
 it prints on any phone.
 
-Lighting networks are seldom online. For one that isn't, build it somewhere else
-(`npm ci`) and take `dist/showreport.mjs` along. The program, the page and all
-they need are in that one file: `node showreport.mjs`.
+Many lighting networks aren't online. For one of those, build it somewhere else
+(`npm ci` in a clone) and take `dist/showreport.mjs` along. The program, the page
+and all they need are in that one file: `node showreport.mjs`.
 
 | Option | | Default |
 |---|---|---|
