@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/eimaieros/showreport/actions/workflows/ci.yml/badge.svg)](https://github.com/eimaieros/showreport/actions/workflows/ci.yml)
 ![77 tests](https://img.shields.io/badge/tests-77-brightgreen)
-![One file](https://img.shields.io/badge/install-one%20file-blue)
+![No dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **A flight recorder for stage-lighting networks.** It listens to sACN and
@@ -37,17 +37,20 @@ you would want to find in your mail the next morning.
 
 ## Run it
 
-It needs [Node](https://nodejs.org) 22.18 or later and nothing else.
+It needs [Node](https://nodejs.org) 22.18 or later.
 
 ```bash
-curl -LO https://github.com/eimaieros/showreport/releases/latest/download/showreport.mjs
-node showreport.mjs
+npx github:eimaieros/showreport           # listen, record, and show the report
+npx github:eimaieros/showreport --demo    # the pretend evening, without a network
+npx github:eimaieros/showreport report    # print the report of the last evening
 ```
 
 Plug the computer into the lighting network with a cable, and open the address
-it prints on any phone. `node showreport.mjs --demo` plays the pretend evening
-from the page above, without a network. `node showreport.mjs report` prints the
-report of the last evening and stops.
+it prints on any phone.
+
+Lighting networks are seldom online. For one that isn't, build it somewhere else
+(`npm ci`) and take `dist/showreport.mjs` along. The program, the page and all
+they need are in that one file: `node showreport.mjs`.
 
 | Option | | Default |
 |---|---|---|
@@ -165,8 +168,7 @@ src/report.ts   the sentences
 web/            the page (React), for the recorder and for the demo
 ```
 
-TypeScript that Node runs as it is: `npm ci`, then `npm run dev`. The published
-file has the page, the program and what they use in it, and nothing to install.
+TypeScript that Node runs as it is: `npm ci`, then `npm run dev`.
 
 ```bash
 npm test          # 77 tests, with real sockets and a real crash
