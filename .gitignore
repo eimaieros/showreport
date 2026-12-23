@@ -1,0 +1,6 @@
+node_modules/
+dist/
+showreport-data/
+*.srec
+*.srec.gz
+*.log

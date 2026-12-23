@@ -1,0 +1,56 @@
+{
+  "name": "showreport",
+  "version": "0.1.0",
+  "description": "A flight recorder for stage-lighting networks. It listens to Art-Net and sACN all night and writes down what went wrong, and when, in plain words.",
+  "type": "module",
+  "bin": {
+    "showreport": "dist/showreport.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "node src/cli.ts --demo",
+    "dev:web": "vite web",
+    "test": "node --test \"test/*.test.ts\"",
+    "check": "tsc -p . && tsc -p web",
+    "build": "vite build web && node tools/bundle.ts",
+    "bench": "node tools/bench.ts",
+    "e2e": "node tools/e2e.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "license": "MIT",
+  "author": "Rodrigo Figueiredo",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eimaieros/showreport.git"
+  },
+  "homepage": "https://rodrigofigueiredo.dev/showreport/",
+  "keywords": [
+    "sacn",
+    "e1.31",
+    "art-net",
+    "dmx",
+    "lighting",
+    "monitoring",
+    "stage"
+  ],
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.4.0",
+    "esbuild": "^0.28.2",
+    "fast-check": "^5.0.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
