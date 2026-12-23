@@ -1,0 +1,23 @@
+name: macOS
+
+# On its own because GitHub often has no Mac free, gives up after a quarter of an
+# hour and marks the run as failed. That says nothing about the change that was
+# pushed. Once a week is enough to notice when something breaks there.
+on:
+  schedule: [{ cron: '23 4 * * 0' }]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
