@@ -106,7 +106,7 @@ export function Strip({ evening, lines, now, end, at, universe, clock, move, pic
   }
 
   return (
-    <div className="strip">
+    <section className="strip" aria-label="The evening">
       <div className="strip-names" aria-hidden="true">
         {rows.map((r, i) => (
           <span key={r.universe} style={{ height: row }} className={r.universe === universe ? 'here' : ''}>
@@ -134,7 +134,7 @@ export function Strip({ evening, lines, now, end, at, universe, clock, move, pic
           }}
         />
       </div>
-    </div>
+    </section>
   );
 }
 
