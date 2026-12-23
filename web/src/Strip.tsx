@@ -9,7 +9,8 @@ import { rowHeight, ticks } from './scale.ts';
 interface Props {
   evening: Evening;
   lines: Line[];
-  /** The right edge. */
+  now: number;
+  /** The right edge. Later than now while the evening is still short. */
   end: number;
   at: number | null;
   universe: UniverseKey | null;
@@ -27,7 +28,7 @@ export const universeName = (key: UniverseKey): string => {
 };
 
 /** The whole evening, one row for each universe. */
-export function Strip({ evening, lines, end, at, universe, clock, move, pick }: Props) {
+export function Strip({ evening, lines, now, end, at, universe, clock, move, pick }: Props) {
   const { from } = evening;
   const rows = evening.activity;
   const rowsOf = (l: Line) => l.universes.map((u) => rows.findIndex((r) => r.universe === u)).filter((i) => i >= 0);
@@ -65,14 +66,14 @@ export function Strip({ evening, lines, end, at, universe, clock, move, pick }: 
 
     rows.forEach((r, i) => {
       c.fillStyle = r.universe === universe ? ink.picked : ink.activity;
-      for (const s of r.spans) c.fillRect(x(s.from), top(i), Math.max(1, x(Math.min(s.to, end)) - x(s.from)), bar);
+      for (const s of r.spans) c.fillRect(x(s.from), top(i), Math.max(1, x(s.to) - x(s.from)), bar);
     });
 
     // What went wrong is drawn wide enough to see, however short it was.
     for (const l of [...lines].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'note' ? -1 : 1))) {
       const kind = l.incidents[0]!.kind;
       const left = x(l.from);
-      const wide = Math.max(3, x(l.to ?? end) - left);
+      const wide = Math.max(3, x(l.to ?? now) - left);
       if (kind === 'gap') {
         hatch(c, left, 0, wide, count * row, ink.edge, ink.ground);
         continue;

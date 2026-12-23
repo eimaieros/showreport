@@ -70,6 +70,7 @@ export function App({ feed, intro, length = SHORTEST }: { feed: Feed; intro?: Re
           <Strip
             evening={evening}
             lines={lines}
+            now={now}
             end={Math.max(now, evening.from + length)}
             at={place.at ?? (looking || now < evening.from + length ? now : null)}
             universe={looking ? universe : null}

@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
   const demo = mode === 'demo';
   return {
     root: resolve(import.meta.dirname, demo ? 'web/demo' : 'web'),
-    publicDir: resolve(import.meta.dirname, 'web/public'),
+    publicDir: demo ? resolve(import.meta.dirname, 'web/demo/public') : false,
     base: demo ? '/showreport/' : '/',
     plugins: [react()],
     worker: { format: 'es' as const },
