@@ -221,8 +221,8 @@ test('a packet that comes late or twice does not move the lights back', () => {
   assert.equal(b.watcher.sources[0]!.levels[0], 50);
 });
 
-test('counts every packet that did not arrive', () => {
-  fc.assert(
+test('counts every packet that did not arrive', async () => {
+  await fc.assert(
     fc.property(fc.array(fc.integer({ min: 0, max: 99 }), { minLength: 400, maxLength: 900 }), (rolls) => {
       const b = new Bench();
       let dropped = 0;
@@ -247,13 +247,19 @@ test('counts every packet that did not arrive', () => {
   );
 });
 
-test('one packet lost in a thousand is not worth waking anyone for', () => {
-  const b = new Bench();
-  let n = 0;
-  b.run(120_000, () => {
-    if (++n % 1000 !== 0) b.send('Desk', { sequence: n & 0xff });
-  });
-  assert.deepEqual(b.incidents, []);
+test('what gets lost on any network is not worth waking anyone for', () => {
+  const losing = (every: number, frame: number) => {
+    const b = new Bench();
+    let n = 0;
+    b.run(120_000, () => {
+      if (b.now % frame === 0 && ++n % every !== 0) b.send('Desk', { sequence: n & 0xff });
+    });
+    return b.incidents.map((i) => i.kind);
+  };
+  assert.deepEqual(losing(1000, 25), [], 'one in a thousand');
+  assert.deepEqual(losing(130, 25), [], 'three in ten seconds, which is still under one percent');
+  assert.deepEqual(losing(12, 1000), [], 'one from a sender that sends one a second, which is over it');
+  assert.deepEqual(losing(50, 25), ['loss'], 'two in a hundred');
 });
 
 test('something else on the lighting port is one note with a count, however much it sends', () => {
@@ -277,8 +283,8 @@ test('a device inventing a new sender with every packet cannot fill the memory',
   assert.ok(b.incidents.length <= 50);
 });
 
-test('a cut of any length, at any time, is found where it was', () => {
-  fc.assert(
+test('a cut of any length, at any time, is found where it was', async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 20, max: 100 }), fc.integer({ min: 5, max: 90 }), fc.nat(1000), (from, length, seed) => {
       const { incidents } = night(
         {

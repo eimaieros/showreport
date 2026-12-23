@@ -32,11 +32,11 @@ function entries(bytes: Uint8Array): string[] {
 
 const fixed = (start: number, bytes: Uint8Array): Segment => ({ start, final: true, load: () => bytes });
 
-test('the checksum is the ordinary CRC-32', () => {
-  fc.assert(fc.property(fc.uint8Array({ maxLength: 300 }), (b) => assert.equal(crc32(b), nodeCrc32(b))));
+test('the checksum is the ordinary CRC-32', async () => {
+  await fc.assert(fc.property(fc.uint8Array({ maxLength: 300 }), (b) => assert.equal(crc32(b), nodeCrc32(b))));
 });
 
-test('any change of levels survives being written as the difference', () => {
+test('any change of levels survives being written as the difference', async () => {
   const frame = fc.uint8Array({ minLength: 512, maxLength: 512 });
   // Mostly the same, with a few channels changed, is what a fade looks like.
   const pair = fc.oneof(
@@ -47,7 +47,7 @@ test('any change of levels survives being written as the difference', () => {
       return [a, b] as [Uint8Array, Uint8Array];
     }),
   );
-  fc.assert(
+  await fc.assert(
     fc.property(pair, ([before, now]) => {
       const file = Buffer.concat([Encoder.header(1000), new Encoder(1000).levels(1040, 3, before, now)]);
       const e = new Reader(file).next();
@@ -141,7 +141,7 @@ test('a file cut off at any byte gives everything up to there, and never an erro
   assert.equal(before, all.length);
 });
 
-test('one damaged byte costs the records after it, and never gives a wrong one', () => {
+test('one damaged byte costs the records after it, and never gives a wrong one', async () => {
   const store = new MemoryStore();
   const station = new Station(store);
   for (const p of play({ ...small, rate: 5 }, 0, 20_000)) {
@@ -149,7 +149,7 @@ test('one damaged byte costs the records after it, and never gives a wrong one',
   }
   const whole = store.segments[0]!.load();
   const all = entries(whole);
-  fc.assert(
+  await fc.assert(
     fc.property(fc.integer({ min: 16, max: whole.length - 1 }), fc.integer({ min: 1, max: 255 }), (i, flip) => {
       const bad = whole.slice();
       bad[i]! ^= flip;

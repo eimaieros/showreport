@@ -96,9 +96,8 @@ export class DiskStore implements Store {
     this.dir = dir;
     this.#options = options;
     fs.mkdirSync(dir, { recursive: true });
-    cleanUp(dir);
     this.segments.push(...readFolder(dir));
-    // Left over from a crash: plain files that never got compressed.
+    // Left over from a crash: plain files that never got compressed, or only halfway.
     for (const s of this.segments) if (s.file.endsWith(RAW)) this.#pack(s);
   }
 
@@ -118,7 +117,8 @@ export class DiskStore implements Store {
     this.segments.push(new DiskSegment(file, start, false, 0));
     this.write(header);
     this.flush();
-    this.#flush = setInterval(() => this.flush(), FLUSH);
+    // Neither of these is a reason for a program to go on.
+    this.#flush = setInterval(() => this.flush(), FLUSH).unref();
     this.#sync = setInterval(() => {
       if (!this.#dirty || this.#fd === null) return;
       this.#dirty = false;
@@ -126,7 +126,7 @@ export class DiskStore implements Store {
         // A file that was closed meanwhile was synced as it closed.
         if (error && error.code !== 'EBADF') this.onError(error);
       });
-    }, SYNC);
+    }, SYNC).unref();
     this.#tidy(start);
   }
 
@@ -201,17 +201,6 @@ export class DiskStore implements Store {
       this.segments.shift();
       fs.rmSync(oldest.file, { force: true });
     }
-  }
-}
-
-/** What a crash in the middle of compressing leaves behind. */
-function cleanUp(dir: string): void {
-  for (const name of fs.readdirSync(dir)) {
-    const file = path.join(dir, name);
-    // The plain file is still there.
-    if (name.endsWith(`${PACKED}.half`)) fs.rmSync(file);
-    // Compressed, but not yet deleted.
-    if (name.endsWith(RAW) && fs.existsSync(`${file}.gz`)) fs.rmSync(file);
   }
 }
 

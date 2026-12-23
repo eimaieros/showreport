@@ -26,6 +26,8 @@ export interface Moment extends SourceInfo {
 
 /** While reading, the whole picture is remembered this often. Going back starts from there. */
 const MARK = 5000;
+/** Or when this much has gone by. On a large rig five seconds are a lot of reading. */
+const MARK_BYTES = 1 << 21;
 /** Files that stay open. People look at a few moments in turn. */
 const OPEN = 3;
 
@@ -68,7 +70,8 @@ class Tape {
       this.#apply(e);
       see?.(e);
       const { at, offset } = this.#reader;
-      if (at - this.#marks.at(-1)!.at >= MARK) {
+      const last = this.#marks.at(-1)!;
+      if (at - last.at >= MARK || offset - last.offset >= MARK_BYTES) {
         this.#marks.push({ at, offset, sources: [...this.sources.values()].map(copy) });
       }
     }

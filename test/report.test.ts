@@ -47,8 +47,10 @@ test('until ten minutes later it could still be a disaster, and is one', () => {
 });
 
 test('a desk that goes while the rest carries on is never the end of the evening', () => {
-  const { said } = night({ ...getOut, senders: getOut.senders.map((s, i) => (i === 2 ? { ...s, on: [[0, 1e6]] } : s)) }, 60);
-  assert.match(said[0]!, /^FOH desk .* has not come back/);
+  const showGoesOn = { ...getOut, senders: getOut.senders.map((s, i) => (i === 2 ? { ...s, on: undefined } : s)) } as Rig;
+  assert.match(night(showGoesOn, 60).said[0]!, /^FOH desk .* has not come back/);
+  // Nor when somebody closed the recorder five minutes later, and asks in the morning.
+  assert.match(lines(night(showGoesOn, 25).evening, at(12 * 60))[0]!.text, /^FOH desk .* has not come back/);
 });
 
 test('two runs of the recorder are one evening, with the time in between in it', () => {
@@ -76,9 +78,9 @@ test('two runs of the recorder are one evening, with the time in between in it',
   assert.deepEqual(lines(readEvening(store.segments)!).map((l) => l.text), text);
 });
 
-test('universes in words name every universe and no other', () => {
+test('universes in words name every universe and no other', async () => {
   const key = fc.tuple(fc.constantFrom('sacn', 'artnet'), fc.integer({ min: 0, max: 40 }));
-  fc.assert(
+  await fc.assert(
     fc.property(fc.array(key, { minLength: 1, maxLength: 60 }), (parts) => {
       const keys = parts.map(([p, u]) => `${p}:${u}` as UniverseKey);
       const words = universesInWords(keys);

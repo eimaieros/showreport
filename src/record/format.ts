@@ -184,6 +184,8 @@ export class Reader {
   #view: DataView;
   offset = HEADER;
   at: number;
+  /** Everything before this has had its checksum looked at. */
+  #checked = HEADER;
 
   constructor(b: Uint8Array) {
     const start = readStart(b);
@@ -208,7 +210,10 @@ export class Reader {
     const length = this.#view.getUint32(this.offset, true);
     const end = from + length;
     if (length < 2 || length > LONGEST || end > b.length) return null;
-    if (crc32(b, from, end) !== this.#view.getUint32(this.offset + 4, true)) return null;
+    if (end > this.#checked) {
+      if (crc32(b, from, end) !== this.#view.getUint32(this.offset + 4, true)) return null;
+      this.#checked = end;
+    }
 
     const [passed, rest] = getVarint(b, from + 1);
     const at = this.at + passed;

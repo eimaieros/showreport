@@ -123,7 +123,7 @@ test('a packet cut short anywhere is refused, never read past its end', () => {
   }
 });
 
-test('whatever arrives on the port, the parsers give an answer', () => {
+test('whatever arrives on the port, the parsers give an answer', async () => {
   const valid = [bytes('sacn_data'), bytes('sacn_discovery'), bytes('artnet_dmx')];
   const reply = buildPollReply({ address: '10.0.0.4', shortName: 'x', longName: 'y', outputs: [1, 2] });
   const damaged = fc
@@ -137,7 +137,7 @@ test('whatever arrives on the port, the parsers give an answer', () => {
       for (const [at, value] of hits) if (at < b.length) b[at] = value;
       return b;
     });
-  fc.assert(
+  await fc.assert(
     fc.property(fc.oneof(fc.uint8Array({ maxLength: 1500 }), damaged), (b) => {
       for (const parse of [parseSacn, parseArtnet]) {
         const p = parse(b);
@@ -150,16 +150,16 @@ test('whatever arrives on the port, the parsers give an answer', () => {
   );
 });
 
-test('what is built comes back the same', () => {
+test('what is built comes back the same', async () => {
   const levels = fc.uint8Array({ minLength: 1, maxLength: 512 });
-  fc.assert(
+  await fc.assert(
     fc.property(fc.integer({ min: 1, max: 63999 }), fc.nat(255), fc.nat(200), levels, (universe, sequence, priority, l) => {
       const p = parseSacn(buildSacn({ cid: CID, name: 'Señal ✓', universe, sequence, priority, levels: l })) as LevelsPacket;
       assert.deepEqual([p.universe, p.sequence, p.priority, p.name], [universe, sequence, priority, 'Señal ✓']);
       assert.deepEqual(p.levels, l);
     }),
   );
-  fc.assert(
+  await fc.assert(
     fc.property(fc.nat(0x7fff), fc.integer({ min: 1, max: 255 }), levels, (universe, sequence, l) => {
       const p = parseArtnet(buildDmx({ universe, sequence, levels: l })) as LevelsPacket;
       assert.deepEqual([p.universe, p.sequence], [universe, sequence]);
