@@ -37,13 +37,9 @@ jobs:
       - run: npm run check
 
   # The laptop at the lighting desk is seldom a Linux one, and sockets and files
-  # are where systems differ.
-  elsewhere:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
+  # are where systems differ. macOS has its own file, macos.yml.
+  windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
