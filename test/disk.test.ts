@@ -6,7 +6,9 @@ import { test, type TestContext } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { DiskStore, readFolder } from '../src/record/disk.ts';
 import { eveningAt, lastEvening } from '../src/record/past.ts';
+import { MemoryStore } from '../src/record/memory.ts';
 import { Player, readEvening } from '../src/record/player.ts';
+import { lines } from '../src/report.ts';
 import { play, type Rig } from '../src/sim/show.ts';
 import { Station } from '../src/station.ts';
 import { DOORS } from './helpers.ts';
@@ -122,6 +124,62 @@ test('keeps to the space and the time it was given, oldest first', async (t) => 
   await tight.settled();
   assert.ok(readFolder(small).length < 10);
   assert.ok(tight.bytes < 400_000);
+});
+
+/** Records a minute on a disk that is full from one second to another, and in memory beside it. */
+function intoFullDisk(t: TestContext, from: number, to: number): { dir: string; done: Promise<void>; healthy: Player } {
+  const dir = folder(t);
+  const store = new DiskStore(dir, roomy);
+  const station = new Station(store, { segment: 30_000 });
+  const memory = new MemoryStore();
+  const beside = new Station(memory);
+  const write = fs.writeSync;
+  let at = 0;
+  let taken = false;
+  store.onError = (error) => void station.watcher.unwritten(error.message, DOORS + at);
+  const disk = t.mock.method(fs, 'writeSync', (fd: number, bytes: Uint8Array, start: number) => {
+    if (at < from * 1000 || at >= to * 1000) return write(fd, bytes, start);
+    // The last bit of room takes a bit of what is offered, and that is no error.
+    if (!taken && bytes.length - start > 5) {
+      taken = true;
+      return write(fd, bytes, start, 5);
+    }
+    throw new Error('no space left on device');
+  });
+  let flushed = 0;
+  for (const p of play(rig, 0, 60_000)) {
+    at = p.at;
+    station.receive(p.protocol, p.bytes, p.address, DOORS + at);
+    beside.receive(p.protocol, p.bytes, p.address, DOORS + at);
+    if (at - flushed < 250) continue;
+    flushed = at;
+    store.flush();
+  }
+  station.recorder.close();
+  disk.mock.restore();
+  return { dir, done: store.settled(), healthy: new Player(() => memory.segments) };
+}
+
+const levelsAt = (player: Player, seconds: number) =>
+  player.universe('sacn:1', DOORS + seconds * 1000).map((s) => Buffer.from(s.levels).toString('hex'));
+
+test('when there is room again on a full disk nothing is missing, and the report says it was full', async (t) => {
+  const { dir, done, healthy } = intoFullDisk(t, 8, 20);
+  await done;
+  const again = new Player(() => readFolder(dir));
+  for (let s = 1; s < 60; s++) assert.deepEqual(levelsAt(again, s), levelsAt(healthy, s), `at ${s} s`);
+  const evening = readEvening(readFolder(dir))!;
+  assert.deepEqual(evening.incidents.map((i) => i.kind), ['unwritten']);
+  assert.match(lines(evening)[0]!.text, /^The recording could not be written to the disk for 12 s: no space left on device\.$/);
+});
+
+test('a file that ends on a full disk costs its own end, and not the file after it', async (t) => {
+  const { dir, done, healthy } = intoFullDisk(t, 25, 35);
+  await done;
+  const again = new Player(() => readFolder(dir));
+  for (let s = 1; s < 60; s++) {
+    if (s < 25 || s > 30) assert.deepEqual(levelsAt(again, s), levelsAt(healthy, s), `at ${s} s`);
+  }
 });
 
 test('last night is not part of this evening', async (t) => {

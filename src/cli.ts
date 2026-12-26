@@ -121,7 +121,12 @@ async function main(): Promise<void> {
   };
 
   const warn = (message: string) => console.error(message);
-  if (disk) disk.onError = (error) => warn(`The recording has a problem: ${error.message}`);
+  if (disk) {
+    disk.onError = (error: NodeJS.ErrnoException) => {
+      const why = error.code === 'ENOSPC' ? 'it is full' : error.message;
+      if (station.watcher.unwritten(why, now())) warn(`I can't write the recording to the disk: ${why}.`);
+    };
+  }
 
   let ear: Ear | null = null;
   if (values.demo) {

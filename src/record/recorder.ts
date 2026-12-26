@@ -18,6 +18,7 @@ export class Recorder implements Listener {
   #watcher: Watcher;
   #store: Store;
   #encoder: Encoder | null = null;
+  #closed = false;
   #start = 0;
   #clock = 0;
   /** The levels as they were last written, per source. */
@@ -56,11 +57,12 @@ export class Recorder implements Listener {
   }
 
   close(): void {
-    if (this.#encoder) this.#store.end();
-    this.#encoder = null;
+    this.#closed = true;
+    this.#store.end();
   }
 
   #at(at: number, encode: (e: Encoder) => Uint8Array): void {
+    if (this.#closed) return;
     this.#clock = Math.max(this.#clock, at);
     if (!this.#encoder || at - this.#start >= this.#segment) this.#begin(at);
     this.#store.write(encode(this.#encoder!));

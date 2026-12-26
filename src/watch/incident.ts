@@ -80,12 +80,18 @@ export interface Busy extends Base {
   missed: number;
 }
 
+/** The disk didn't take the recording: full, most likely. */
+export interface Unwritten extends Base {
+  kind: 'unwritten';
+  why: string;
+}
+
 /** Nobody was listening: the recorder itself was off. */
 export interface Gap extends Base {
   kind: 'gap';
 }
 
-export type Incident = Silent | Conflict | Takeover | Loss | NodeLost | Garbage | Busy | Gap;
+export type Incident = Silent | Conflict | Takeover | Loss | NodeLost | Garbage | Busy | Unwritten | Gap;
 
 /** A problem is something to look into. A note is something to know. */
 export function severity(i: Incident): 'problem' | 'note' {

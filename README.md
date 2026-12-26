@@ -78,7 +78,7 @@ The program, the page and all they need are in that one file:
 | **Packets that don't arrive** | From 1% over ten seconds, counted from their sequence numbers |
 | **An Art-Net node that stops answering** | After three questions without an answer, with the universes it feeds |
 | **Something on the lighting port that isn't lighting** | Once, with a count |
-| **Itself** | When it was off, or when the computer was too busy to keep up |
+| **Itself** | When it was off, when the computer was too busy to keep up, or when the disk was full |
 
 ## Decisions worth defending
 
@@ -111,6 +111,9 @@ the program in the middle of a show and starts it again. The new run listens at
 once, reads what the old one left on another thread, and goes on with the same
 evening, with the time in between marked as unknown.
 
+A disk that fills up costs nothing, if there is room again before the 64 MB it
+can hold on to are full as well. The report says when that was.
+
 ### Looking back doesn't get in the way
 
 Going to a moment means unpacking a file and reading up to it. While a program
@@ -120,6 +123,13 @@ lost by the network. So the past is read on a thread of its own.
 And in case the computer still can't keep up, it asks the operating system how
 many packets were thrown away before they were read (on Linux, where there is
 an answer), and says that some of the loss is its own.
+
+### It shares the network with the lights
+
+A phone gets the whole story again whenever something happens. After eight hours
+with a bad cable that story is 1.7 MB, and ten phones could take 285 Mbit/s of
+the very network it is there to watch. So it travels packed, and the longer it
+is, the less often: 4 Mbit/s, for the same ten.
 
 ### The part that decides never looks at a clock
 

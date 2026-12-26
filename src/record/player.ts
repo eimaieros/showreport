@@ -215,7 +215,8 @@ export function readEvening(segments: readonly Segment[]): Evening | null {
   }
   if (from === null) return null;
 
-  let id = Math.max(0, ...incidents.keys());
+  let id = 0;
+  for (const known of incidents.keys()) id = Math.max(id, known);
   const all: Incident[] = [
     ...incidents.values(),
     ...gaps.map((g) => ({ id: ++id, kind: 'gap' as const, openedAt: g.from, closedAt: g.to })),

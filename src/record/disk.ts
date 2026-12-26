@@ -20,6 +20,8 @@ const compress = promisify(gzip);
 const FLUSH = 250;
 /** Forced onto the disk this often. It survives the power going. */
 const SYNC = 2000;
+/** What a full disk doesn't take waits in memory for room, up to this much. */
+const WAIT = 64 << 20;
 
 const RAW = '.srec';
 const PACKED = '.srec.gz';
@@ -137,19 +139,31 @@ export class DiskStore implements Store {
   flush(): void {
     if (this.#fd === null || this.#waiting.length === 0) return;
     const bytes = Buffer.concat(this.#waiting);
-    this.#waiting = [];
+    let taken = 0;
+    let refused: Error | null = null;
     try {
-      fs.writeSync(this.#fd, bytes);
-      this.segments.at(-1)!.size += bytes.length;
-      this.#dirty = true;
+      // A disk that is nearly full takes a part, and only says so by the number.
+      while (taken < bytes.length) taken += fs.writeSync(this.#fd, bytes, taken);
     } catch (error) {
-      this.onError(error as Error);
+      refused = error as Error;
     }
+    this.segments.at(-1)!.size += taken;
+    if (taken > 0) this.#dirty = true;
+    // The rest goes first the next time: nothing after half a record can be read.
+    this.#waiting = taken < bytes.length ? [bytes.subarray(taken)] : [];
+    if (bytes.length - taken > WAIT) {
+      this.#waiting = [];
+      this.end();
+    }
+    // Last, because this ends up in the report, and so in the recording.
+    if (refused) this.onError(refused);
   }
 
   end(): void {
     if (this.#fd === null) return;
     this.flush();
+    // Whatever it still refuses belongs to this file, and not to the next one.
+    this.#waiting = [];
     clearInterval(this.#flush!);
     clearInterval(this.#sync!);
     try {
@@ -173,20 +187,26 @@ export class DiskStore implements Store {
     this.#packing = this.#packing.then(async () => {
       const raw = segment.file;
       const packed = raw.slice(0, -RAW.length) + PACKED;
+      const half = `${packed}.half`;
       try {
         const bytes = await compress(await fs.promises.readFile(raw), { level: 6 });
-        const half = `${packed}.half`;
         const file = await fs.promises.open(half, 'w');
-        await file.writeFile(bytes);
-        await file.sync();
-        await file.close();
+        try {
+          await file.writeFile(bytes);
+          await file.sync();
+        } finally {
+          await file.close();
+        }
         await fs.promises.rename(half, packed);
         segment.file = packed;
         segment.size = bytes.length;
         await fs.promises.rm(raw);
       } catch (error) {
         // Tidied away while it waited. Nothing left to compress.
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') this.onError(error as Error);
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+        this.onError(error as Error);
+        // It stays plain until the next start, and half a copy is in the way on a full disk.
+        await fs.promises.rm(half, { force: true });
       }
     });
   }

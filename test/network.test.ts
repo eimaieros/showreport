@@ -80,6 +80,40 @@ test('hears more universes than one socket can join, and one it is only told abo
   }
 });
 
+test('a device that announces every universe there can be is not believed to the end', async (t) => {
+  if (!network) return t.skip('no network');
+  const port = PORT + 4;
+  let heard = 0;
+  const ear = new Ear({
+    receive(_protocol, bytes) {
+      heard++;
+      return parseSacn(bytes);
+    },
+    // A system that has had enough says so, and that is all that may happen.
+    warn: () => {},
+    universes: [1],
+    address: network.address,
+    poll: false,
+    sacnPort: port,
+    artnetPort: port + 1,
+  });
+  await ear.start();
+  const device = dgram.createSocket('udp4');
+  try {
+    for (let first = 1; first <= 63999; first += 512) {
+      const universes = Array.from({ length: 512 }, (_, i) => Math.min(first + i, 63999));
+      device.send(buildDiscovery({ cid: CID, name: 'Broken', universes }), port, '127.0.0.1');
+      await sleep(5);
+    }
+    await sleep(500);
+    assert.ok(heard > 100, `${heard} heard`);
+    assert.ok(ear.groups <= 4096, `${ear.groups} joined`);
+  } finally {
+    ear.stop();
+    device.close();
+  }
+});
+
 test('counts what the system dropped on our ports, and nobody else’s', () => {
   const table = `   sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode ref pointer drops
   308: 00000000:15C0 00000000:0000 07 00000000:00000000 00:00000000 00000000     0        0 26061 2 0000000000000000 1204

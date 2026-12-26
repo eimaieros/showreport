@@ -284,10 +284,13 @@ test('a device inventing a new sender with every packet cannot fill the memory',
   for (let i = 0; i < 20_000; i++) {
     b.now += 1;
     b.send(`Fake ${i}`, { universe: 1 + (i % 60_000), sequence: 0 });
-    b.watcher.packet({ kind: 'malformed', protocol: 'sacn', why: 'x' }, `10.1.${i >> 8}.${i & 255}`, b.now);
+    const address = `10.1.${i >> 8}.${i & 255}`;
+    b.watcher.packet({ kind: 'malformed', protocol: 'sacn', why: 'x' }, address, b.now);
+    b.watcher.packet({ kind: 'node', address, bindIndex: 1, shortName: 'Fake', longName: '', mac: '', outputs: [] }, address, b.now);
   }
   assert.ok(b.watcher.sources.length <= 5000);
   assert.ok(b.watcher.universes.size <= 5000);
+  assert.ok(b.watcher.nodes.size <= 1000);
   assert.ok(b.incidents.length <= 50);
 });
 
