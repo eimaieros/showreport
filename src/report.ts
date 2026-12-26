@@ -54,6 +54,9 @@ export function universesInWords(keys: UniverseKey[]): string {
   return list(parts);
 }
 
+/** Further apart than this, two things are never one. */
+const APART = 5000;
+
 /**
  * One switch restarting takes six universes with it. That is one thing that
  * happened, so it gets one line.
@@ -62,7 +65,7 @@ function together(a: Incident, b: Incident, now: number): boolean {
   // A media server that dies stops sending and stops answering.
   if (a.kind === 'node' && b.kind === 'silent') return together(b, a, now);
   if (a.kind === 'silent' && b.kind === 'node') {
-    return a.source.address === b.address && Math.abs(a.openedAt - b.openedAt) < 5000;
+    return a.source.address === b.address && Math.abs(a.openedAt - b.openedAt) < APART;
   }
   if (a.kind !== b.kind) return false;
   const endA = a.closedAt ?? now;
@@ -89,7 +92,11 @@ const OVER = 10 * 60_000;
 const GET_OUT = 15 * 60_000;
 
 /** The last time anybody sent anything. */
-const lastSent = (e: Evening) => Math.max(...e.activity.flatMap((a) => a.spans.map((s) => s.to)));
+function lastSent(e: Evening): number {
+  let last = -Infinity;
+  for (const { spans } of e.activity) for (const s of spans) last = Math.max(last, s.to);
+  return last;
+}
 
 /**
  * At the end of the night everything is switched off, and to a recorder that
@@ -137,13 +144,26 @@ function universesOf(g: Incident[]): UniverseKey[] {
 
 /** Everything that happened, one line each. `now` is when somebody asks. */
 export function lines(e: Evening, now = e.to): Line[] {
-  const off = goodnight(e, now);
+  const off = new Set(goodnight(e, now));
   const groups: Incident[][] = [];
+  // They come in order, so once something starts well after everyone in a group
+  // was over, nothing later belongs to it either. A bad cable makes thousands of
+  // these in a night, and this runs on a phone.
+  let near: { group: Incident[]; within: Incident[] }[] = [];
   for (const i of [...e.incidents].sort((a, b) => a.openedAt - b.openedAt || a.id - b.id)) {
-    if (off.includes(i)) continue;
-    const group = groups.find((g) => g.some((x) => together(x, i, e.to)));
-    if (group) group.push(i);
-    else groups.push([i]);
+    if (off.has(i)) continue;
+    const reaches = (x: Incident) => i.openedAt - Math.max(x.openedAt, x.closedAt ?? e.to) < APART;
+    for (const n of near) n.within = n.within.filter(reaches);
+    near = near.filter((n) => n.within.length > 0);
+    const found = near.find((n) => n.within.some((x) => together(x, i, e.to)));
+    if (found) {
+      found.group.push(i);
+      found.within.push(i);
+    } else {
+      const group = [i];
+      groups.push(group);
+      near.push({ group, within: [i] });
+    }
   }
   const all = groups.map((g): Line => {
     const kind = (g.find((i) => i.kind !== 'node') ?? g[0]!).kind;
@@ -160,7 +180,7 @@ export function lines(e: Evening, now = e.to): Line[] {
       incidents: g,
     };
   });
-  return off.length > 0 ? [...all, sayGoodnight(e, off)] : all;
+  return off.size > 0 ? [...all, sayGoodnight(e, [...off])] : all;
 }
 
 const who = (s: { name: string; address: string }) => (s.name === s.address ? s.name : `${s.name} (${s.address})`);
@@ -239,6 +259,11 @@ function say(group: Incident[], lasted: number | null): { text: string; hint: st
       return {
         text: `This computer was too busy and missed ${i.missed} packets that had arrived. Some of the loss reported around this time is its own.`,
         hint: 'Close other programs, or run the recorder on a computer that has nothing else to do.',
+      };
+    case 'unwritten':
+      return {
+        text: `The recording could not be written to the disk${forTime}${lasted === null ? ' and still can’t be' : ''}: ${i.why}.`,
+        hint: 'Make room on it. This report goes on without it, but the levels of that time may be gone.',
       };
     case 'gap':
       return { text: `The recorder was off${forTime}. Nothing is known about this time.`, hint: null };

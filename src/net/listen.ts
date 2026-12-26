@@ -9,6 +9,11 @@ import { DISCOVERY_UNIVERSE, groupFor, SACN_PORT } from '../protocol/sacn.ts';
 const POLL = 2500;
 /** Cables get plugged in after the program is started. */
 const RESCAN = 5000;
+/**
+ * One packet can announce 512 universes, true or not. Joining all there can be
+ * takes over three thousand sockets, more than many systems allow a program.
+ */
+const MOST_UNIVERSES = 4096;
 
 export interface ListenOptions {
   receive(protocol: Protocol, bytes: Uint8Array, address: string): Packet;
@@ -28,10 +33,17 @@ export interface Interface {
   broadcast: string;
 }
 
+let networks: ReturnType<typeof os.networkInterfaces> = {};
+
 /** IPv4 addresses other machines can reach, each with its broadcast address. */
 export function interfaces(only?: string): Interface[] {
+  try {
+    networks = os.networkInterfaces();
+  } catch {
+    // The system can refuse to say. What it said last is no reason to stop recording.
+  }
   const found: Interface[] = [];
-  for (const list of Object.values(os.networkInterfaces())) {
+  for (const list of Object.values(networks)) {
     for (const i of list ?? []) {
       if (i.family !== 'IPv4' || (only ? i.address !== only : i.internal)) continue;
       const mask = i.netmask.split('.').map(Number);
@@ -121,7 +133,10 @@ export class Ear {
 
   #announce(universes: number[]): void {
     const before = this.#universes.size;
-    for (const u of universes) if (u >= 1 && u <= 63999) this.#universes.add(u);
+    for (const u of universes) {
+      if (u < 1 || u > 63999 || this.#universes.size >= MOST_UNIVERSES) continue;
+      this.#universes.add(u);
+    }
     if (this.#universes.size > before) this.#join();
   }
 

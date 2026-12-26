@@ -13,9 +13,15 @@ import { clock, report } from './report.ts';
 import { splitKey, type UniverseKey } from './watch/incident.ts';
 import type { Source, Watcher } from './watch/watcher.ts';
 
-/** News goes out at most this often, and never takes more than a twentieth of the time. */
+/**
+ * News goes out at most this often. It never takes more than a twentieth of the
+ * time, nor more than half a megabyte a second for each screen, before packing:
+ * a night with a bad cable makes a long story, and it travels over the network
+ * the lights are on.
+ */
 const NEWS = 250;
 const SHARE = 20;
+const ROOM = 500;
 /** And at least this often, so a screen can tell a quiet evening from a dead connection. */
 const PULSE = 5000;
 /** Frames a second to a screen. The network carries forty, and an eye doesn't need them. */
@@ -118,6 +124,8 @@ export async function serve(options: ServerOptions): Promise<Server> {
     server,
     path: '/live',
     maxPayload: 1024,
+    // Packing makes the state more than ten times smaller. A frame of one sender isn't worth it.
+    perMessageDeflate: { threshold: 4096 },
     // Browsers let any web page open a socket to any address, this one included.
     verifyClient: ({ origin, req }: { origin?: string; req: http.IncomingMessage }) =>
       !origin || URL.parse(origin)?.host === req.headers.host,
@@ -143,7 +151,7 @@ export async function serve(options: ServerOptions): Promise<Server> {
     last = now();
     const text = JSON.stringify(state());
     for (const c of clients) if (c.socket.bufferedAmount < BEHIND) c.socket.send(text);
-    rest = (now() - last) * SHARE;
+    rest = Math.min(PULSE, Math.max((now() - last) * SHARE, text.length / ROOM));
   }, NEWS);
   const frameTimer = setInterval(() => {
     for (const c of clients) {

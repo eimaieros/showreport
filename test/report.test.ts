@@ -7,7 +7,7 @@ import { readEvening } from '../src/record/player.ts';
 import { clock, duration, lines, report, universesInWords } from '../src/report.ts';
 import { badEvening, play, type Rig } from '../src/sim/show.ts';
 import { Station } from '../src/station.ts';
-import type { UniverseKey } from '../src/watch/incident.ts';
+import type { Incident, UniverseKey } from '../src/watch/incident.ts';
 import { at, DOORS, night } from './helpers.ts';
 
 const minutes = (m: number) => m * 60;
@@ -76,6 +76,26 @@ test('two runs of the recorder are one evening, with the time in between in it',
 
   // What was put together from memory and what is read from the files say the same.
   assert.deepEqual(lines(readEvening(store.segments)!).map((l) => l.text), text);
+});
+
+test('three days with a bad cable are a line for every time, and there is no waiting for them', () => {
+  const minutes = 72 * 60;
+  const source = { device: 'desk', name: 'FOH desk', address: '10.0.0.10', priority: 100 };
+  const incidents: Incident[] = [];
+  for (let m = 0; m < minutes; m += 2) {
+    for (let u = 1; u <= 32; u++) {
+      const when = { id: incidents.length + 1, openedAt: at(m) + u, closedAt: at(m, 9) + u };
+      incidents.push({ ...when, kind: 'loss', universe: `sacn:${u}`, source, lost: 9, received: 400 });
+    }
+  }
+  const spans = [{ from: at(0), to: at(minutes) }];
+  const evening = { ...spans[0]!, incidents, devices: [], activity: [{ universe: 'sacn:1' as UniverseKey, spans }] };
+  const started = performance.now();
+  const all = lines(evening);
+  // Comparing each of the 69,120 with all the others takes half a minute.
+  assert.ok(performance.now() - started < 5000);
+  assert.equal(all.length, minutes / 2);
+  assert.ok(all.every((l) => l.text.includes('on sACN universes 1 to 32 never arrived, for 9.0 s')));
 });
 
 test('universes in words name every universe and no other', async () => {

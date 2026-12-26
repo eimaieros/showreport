@@ -24,6 +24,7 @@ import {
   type SourceRef,
   type Takeover,
   type UniverseKey,
+  type Unwritten,
 } from './incident.ts';
 
 const TIMEOUT: Record<Protocol, number> = { sacn: SACN_TIMEOUT, artnet: ARTNET_TIMEOUT };
@@ -60,6 +61,7 @@ const NODE_TIMEOUT = 8000;
 
 const GARBAGE_QUIET = 60_000;
 const BUSY_QUIET = 10_000;
+const DISK_QUIET = 3000;
 
 /**
  * Anyone on the network can send a packet with an invented name on it. These
@@ -67,6 +69,7 @@ const BUSY_QUIET = 10_000;
  * that has to last the night. A stadium show is a few hundred sources.
  */
 const MOST_SOURCES = 5000;
+const MOST_NODES = 1000;
 const MOST_STRANGERS = 50;
 
 export interface Span {
@@ -176,6 +179,8 @@ export class Watcher {
   #garbage = new Map<string, Garbage>();
   #nodeIncidents = new Map<string, NodeLost>();
   #busy: Busy | null = null;
+  #unwritten: Unwritten | null = null;
+  #refusedAt = 0;
   #listeners: Listener[] = [];
   #nextId: number;
 
@@ -212,6 +217,15 @@ export class Watcher {
     this.#add(this.#busy);
   }
 
+  /** The disk refused the recording. It is asked again all the time, so only the first no is news: then this is true. */
+  unwritten(why: string, at: number): boolean {
+    this.#refusedAt = at;
+    if (this.#unwritten) return false;
+    this.#unwritten = { ...this.#open(at), kind: 'unwritten', why };
+    this.#add(this.#unwritten);
+    return true;
+  }
+
   /** Call this a few times a second. Silence doesn't send a packet to say so. */
   tick(at: number): void {
     for (const universe of this.universes.values()) {
@@ -238,6 +252,11 @@ export class Watcher {
       if (at - g.closedAt! > GARBAGE_QUIET) this.#garbage.delete(address);
     }
     if (this.#busy && at - this.#busy.closedAt! > BUSY_QUIET) this.#busy = null;
+    if (this.#unwritten && at - this.#refusedAt > DISK_QUIET) {
+      this.#unwritten.closedAt = this.#refusedAt;
+      this.#tell(this.#unwritten);
+      this.#unwritten = null;
+    }
   }
 
   // -- levels ---------------------------------------------------------------
@@ -551,6 +570,7 @@ export class Watcher {
   #node(p: NodePacket, at: number): void {
     const id = `${p.address}/${p.bindIndex}`;
     const known = this.nodes.get(id);
+    if (!known && this.nodes.size >= MOST_NODES) return;
     const node: Node = {
       address: p.address,
       bindIndex: p.bindIndex,
